@@ -5,6 +5,7 @@ import {
   createHash,
   scrypt,
 } from "node:crypto";
+import { readFileSync } from "node:fs";
 import { promisify } from "node:util";
 import { gzipSync, gunzipSync } from "node:zlib";
 import { readFile, writeFile, lstat, mkdir } from "node:fs/promises";
@@ -168,17 +169,58 @@ export function validateSnapshot(snapshot) {
   if (rows.length !== ids.size || rows.some((r) => !ids.has(r.id)))
     throw new Error("Upload manifest does not match file records");
 }
+
 export function connectionOptions(env = process.env, restore = false) {
+  const host = restore
+    ? env.RESTORE_MYSQL_HOST || env.MYSQL_HOST || "127.0.0.1"
+    : env.MYSQL_HOST || "127.0.0.1";
+
+  const port = restore
+    ? env.RESTORE_MYSQL_PORT || env.MYSQL_PORT || 3306
+    : env.MYSQL_PORT || 3306;
+
+  const user = restore
+    ? env.RESTORE_MYSQL_USER
+    : env.MYSQL_USER || "orbit";
+
+  const password = restore
+    ? env.RESTORE_MYSQL_PASSWORD
+    : env.MYSQL_PASSWORD;
+
+  const tlsSetting = restore
+    ? env.RESTORE_MYSQL_TLS || env.MYSQL_TLS
+    : env.MYSQL_TLS;
+
+  const caFile = restore
+    ? env.RESTORE_MYSQL_CA_FILE || env.MYSQL_CA_FILE
+    : env.MYSQL_CA_FILE;
+
+  const tls = tlsSetting === "required";
+
   return {
-    host: (restore && env.RESTORE_MYSQL_HOST) || env.MYSQL_HOST || "127.0.0.1",
-    port: Number((restore && env.RESTORE_MYSQL_PORT) || env.MYSQL_PORT || 3306),
-    user: restore ? env.RESTORE_MYSQL_USER : env.MYSQL_USER || "orbit",
-    password: restore ? env.RESTORE_MYSQL_PASSWORD : env.MYSQL_PASSWORD,
+    host,
+    port: Number(port),
+    user,
+    password,
     dateStrings: true,
     timezone: "Z",
     multipleStatements: false,
+
+    ...(tls
+      ? {
+          ssl: {
+            ...(caFile
+              ? { ca: readFileSync(caFile, "utf8") }
+              : {}),
+            rejectUnauthorized: true,
+            verifyIdentity: true,
+            minVersion: "TLSv1.2",
+          },
+        }
+      : {}),
   };
 }
+
 export async function captureBackup(db, uploadsRoot) {
   const [engines] = await db.query(
     "SELECT TABLE_NAME,ENGINE FROM information_schema.TABLES WHERE TABLE_SCHEMA=DATABASE() AND TABLE_TYPE='BASE TABLE'",

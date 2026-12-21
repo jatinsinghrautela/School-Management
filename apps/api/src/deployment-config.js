@@ -63,8 +63,8 @@ export function deploymentCheck(
         "Render profile requires the platform RENDER marker",
       );
       issue(
-        env.MYSQL_TLS === "required" && !!env.MYSQL_CA_FILE,
-        "Render requires verified MySQL TLS and MYSQL_CA_FILE",
+        env.MYSQL_TLS === "required",
+        "Render requires verified MySQL TLS",
       );
       issue(
         env.FILE_STORAGE === "r2",

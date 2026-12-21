@@ -455,7 +455,6 @@ const constraints = {
   ],
   users: [
     "UNIQUE KEY login_email (email)",
-    "CHECK (role IN ('owner','director','admin','principal','teacher','student','staff','parent'))",
   ],
   academicYears: ["CHECK (start_date <= end_date)"],
   terms: ["CHECK (start_date <= end_date)"],

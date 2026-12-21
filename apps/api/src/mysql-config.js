@@ -13,12 +13,15 @@ export function mysqlConfig(env = process.env) {
     dateStrings: true,
     ...(tls
       ? {
-          ssl: {
-            ca: readFileSync(env.MYSQL_CA_FILE, "utf8"),
-            rejectUnauthorized: true,
-            verifyIdentity: true,
-          },
-        }
+        ssl: {
+          ...(env.MYSQL_CA_FILE
+            ? { ca: readFileSync(env.MYSQL_CA_FILE, "utf8") }
+            : {}),
+          rejectUnauthorized: true,
+          verifyIdentity: true,
+          minVersion: "TLSv1.2",
+        },
+      }
       : {}),
   };
 }

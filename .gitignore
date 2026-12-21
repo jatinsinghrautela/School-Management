@@ -6,3 +6,8 @@ apps/api/data/
 coverage/
 test-results/
 playwright-report/
+
+# Local database backups and generated/private files
+/database-backups/
+/outputs/customer-documents/
+/tmp/
