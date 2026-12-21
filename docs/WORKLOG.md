@@ -1,3 +1,5 @@
+> **Current database status — 21 December 2026:** Production has been migrated from Aiven MySQL to TiDB Cloud Serverless. The active database is `schoolglass_migration` on port `4000`, with verified TLS and a restricted TiDB runtime account ending in `.sg_runtime`. Aiven-specific steps in older dated entries below describe the previous hosting arrangement and are historical; do not reuse their credentials, CA files or connection settings.
+
 # Work log
 
 ## Render Linux build fix (2026-10-12)
@@ -642,3 +644,8 @@ Expo Free usage after success: Android 2/15; estimated overage/total charges zer
 Owner requested detailed future-contributor instructions for APK/IPA generation without starting an iOS build or paid enrollment. Added MOBILE-APK-IPA-BUILDING.md covering account/project ownership, source/dependency/API preparation, mobile-only privacy archive review, Android EAS cloud/local and Windows-native Gradle/signing routes, iPhone EAS cloud/local, Xcode personal-team and paid-team archive/export routes, optional TestFlight/store and simulator profile examples, verification/update/stop/troubleshooting steps. Clarified Windows local EAS limitations, seven-day free personal provisioning, simulator versus device artifacts, release variant versus trusted Android signing, and original-key reuse for updates. Profile examples are documentation only; committed eas.json remains preview-only.
 
 Linked the guide from the root/mobile READMEs and pilot build guide. Checked instructions against current repository config and official Expo/Android/Apple documentation. Validated Markdown code fences, local links and whitespace. This documentation-only change did not launch builds, export signing credentials, modify school data or enable paid services. Unexercised local/iOS routes are explicitly labelled; existing native device/dependency acceptance gates remain. Pre-existing tsconfig edit remains unstaged.
+
+
+## Production database migration to TiDB Cloud (2026-12-21)
+
+Migrated the production database from the former Aiven MySQL service to TiDB Cloud Serverless. Imported and verified all 57 source tables and 486 rows with zero row-count mismatches; checked 154 foreign-key constraints. TiDB contains one additional `sg_cloud_budget` table initialized for production storage accounting. Created and tested a dedicated runtime account with only `SELECT`, `INSERT`, `UPDATE` and `DELETE` privileges on `schoolglass_migration`; no DDL, global privileges or grant option. Configured verified TLS on port 4000 using Node's trusted CA store, so no custom CA file is required in Render. Updated runtime connection/preflight and backup connection configuration. Production `/api/health` reports `ok` in MySQL mode and `/api/ready` reports `ready`; the website was confirmed working. Aiven details above are retained solely as dated history. The source database and original backups were preserved; do not repeat the import or restore the old snapshot over live data.
