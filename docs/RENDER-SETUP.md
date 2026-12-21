@@ -1,3 +1,7 @@
+> **Historical deployment reference — superseded 21 December 2026**
+>
+> This document records the earlier Render deployment procedure that used Aiven MySQL. Production has since been migrated to TiDB Cloud Serverless (`schoolglass_migration`, port `4000`, verified TLS). Do not copy the Aiven hostname, username, CA file, migration credentials or allowlist steps below into a new deployment. Use the current TiDB settings in [CLOUD-DEPLOYMENT.md](CLOUD-DEPLOYMENT.md). The remaining sections are retained as historical migration/audit context.
+
 # Render cloud pilot: configuration and cutover
 
 Historical configuration reference. Use [CLOUD-DEPLOYMENT.md](CLOUD-DEPLOYMENT.md) as the current consolidated guide: migration and deployment are complete and custom-domain HTTPS/readiness passed. Earlier statements below about providers not yet accessed or data not yet migrated describe the pre-cutover state.
