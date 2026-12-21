@@ -21,9 +21,9 @@ What makes this project distinctive is the combination:
 
 Under the interface:
 
-React → shared Node.js API → MySQL
+React → shared Node.js API → TiDB Cloud (MySQL-compatible)
 Private files → Cloudflare R2
-Deployment → Render + Aiven + Cloudflare
+Deployment → Render + TiDB Cloud + Cloudflare
 
 The engineering goes beyond CRUD: school authorization on private downloads, verified database TLS, restricted runtime grants, atomic imports and persistent R2 usage reservations that survive redeploys. School records and files live outside Render’s disposable filesystem.
 
@@ -45,7 +45,7 @@ Schoolglass Desk connects school identity, user provisioning and academic/admini
 
 ### Architecture
 
-One React frontend and Node.js API are hosted by a Render web service. MySQL on Aiven stores users, school memberships, records and file metadata. R2 stores private file bytes. Same-origin API routes simplify the browser deployment; a future mobile client will use the same backend. Cloudflare fronts the custom domain. Independent schools do not need artificial organizations.
+One React frontend and Node.js API are hosted by a Render web service. Production database hosting was migrated from Aiven MySQL to TiDB Cloud Serverless on 21 December 2026. TiDB Cloud (MySQL-compatible) stores users, school memberships, records and file metadata. R2 stores private file bytes. Same-origin API routes simplify the browser deployment; a future mobile client will use the same backend. Cloudflare fronts the custom domain. Independent schools do not need artificial organizations.
 
 ### Authorization and support
 
