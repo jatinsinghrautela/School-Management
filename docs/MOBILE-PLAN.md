@@ -73,7 +73,7 @@ Expo Go can preview supported early features; use a development build for native
 
 Google Play developer registration currently costs US$25 once; Apple Developer Program is US$99/year where applicable. Store publication is outside the zero-investment milestone. Start with development/testing on your own phone; review applicable signing, Android verification/distribution and platform requirements before wider APK sharing. No paid account or build submission will be created automatically.
 
-The mobile app does not need its own hosting subscription. API calls/file downloads still count toward existing Render/Aiven/R2 limits. No keep-awake pings, live load testing or duplicate production services.
+The mobile app does not need its own hosting subscription. API calls/file downloads still count toward existing Render/TiDB Cloud/R2 limits. No keep-awake pings, live load testing or duplicate production services.
 
 ## What can be done here / owner involvement
 
