@@ -1,6 +1,8 @@
 # Schoolglass Desk — complete deployment and maintenance guide
 
-Updated 12 October 2026. This is the consolidated guide for the live installation: setup, migration, DNS, updates, limits and recovery. Never put credentials or backup passphrases into this file or Git.
+Updated 22 December 2026. This is the current guide for the live installation: setup, migration history, DNS, updates, limits and recovery. Never put credentials or backup passphrases into this file or Git.
+
+> **Database migration — 21 December 2026:** Production has been migrated from Aiven MySQL to **TiDB Cloud Serverless**. The active database is `schoolglass_migration`, reached on port `4000` using verified TLS (`MYSQL_TLS=required`). The restricted runtime account is the TiDB-prefixed username ending in `.sg_runtime`. Aiven-specific connection details, CA files, allowlists, pricing and power-management instructions below are historical only and must not be used for the current deployment.
 
 ## 1. Current installation
 
@@ -9,7 +11,7 @@ Updated 12 October 2026. This is the consolidated guide for the live installatio
 | Website   | https://schoolglass.jatinsinghrautela.com                        |
 | Render    | schoolglass-desk; Free Node web service; Singapore               |
 | GitHub    | https://github.com/jatinsinghrautela/School-Management.git; main |
-| Database  | Aiven MySQL mysql-34b5a0a4; DigitalOcean Singapore               |
+| Database  | TiDB Cloud Serverless; database `schoolglass_migration`; TLS required |
 | Files     | Cloudflare R2 private Standard bucket schoolglass-private        |
 | DNS       | jatinsinghrautela.com on Cloudflare Free                         |
 
@@ -26,13 +28,13 @@ Low usage can remain at $0 additional hosting cost. Domain renewal is separate. 
 | Service                   | Free allowance / constraint                                                    | Practical effect                                                               |
 | ------------------------- | ------------------------------------------------------------------------------ | ------------------------------------------------------------------------------ |
 | Render                    | Free compute; 750 instance hours/workspace/month; sleeps after 15 idle minutes | First visit after sleep may take about a minute; monitor bandwidth/build usage |
-| Aiven MySQL Free          | 1 GB storage, 1 GB RAM, 1 CPU                                                  | Monitor database growth and inactivity notices; stay on Free                   |
+| TiDB Cloud Serverless     | Plan-specific free quotas and limits; verify current TiDB dashboard            | Monitor storage, request units and connection usage; avoid assuming unlimited free usage |
 | R2 Standard               | 10 GB-month, 1 million Class A and 10 million Class B operations/month         | Overages are metered across the account                                        |
 | Cloudflare Free DNS/proxy | Free plan                                                                      | Optional paid security/certificate features are separate                       |
 
 Render suspends Free services if shared free hours run out. Bandwidth/build overages can be billed with a payment method; without one, services/builds are restricted. Set a $0 pipeline spend limit where available; this does not cap bandwidth. Read Billing for current included bandwidth/build quantities. Heavy service-initiated database/storage traffic can also cause suspension. Normal SMTP ports are blocked on Free, so adding mailbox credentials alone does not enable our disabled email delivery. [Render Free](https://render.com/docs/free), [pipeline limits](https://render.com/docs/build-pipeline), [bandwidth](https://render.com/docs/outbound-bandwidth).
 
-Aiven Free has no fixed expiry but may be powered off for inactivity. Monitor storage and do not accept a paid upgrade without reviewing it. [MySQL pricing](https://aiven.io/pricing/mysql), [free-service policy](https://aiven.io/docs/platform/concepts/service-pricing).
+TiDB Cloud plan limits and any free allowance can change. Check the active cluster's plan, storage/request-unit limits and billing dashboard directly before increasing usage; do not assume the previous Aiven Free allowance applies.
 
 R2 Standard overage: $0.015/GB-month storage, $4.50/million Class A and $0.36/million Class B, subject to billing-unit rounding. R2 egress is free; Render delivery bandwidth is a separate meter. The allowance is account-wide, not per bucket. Infrequent Access has different charges and no Standard free allowance. [R2 pricing](https://developers.cloudflare.com/r2/pricing/).
 
@@ -44,21 +46,23 @@ Do not schedule keep-awake pings, constant probes or live capacity tests. Review
 2. Never commit .env, private data, backups or generated login spreadsheets. Private operator configurations currently reside under ignored apps/api/data.
 3. Keep local development separate from cloud operator credentials. Do not develop against live student records.
 4. Select actual Free plans, not paid trials, paid disks/workers or R2 Infrequent Access. Check billing notifications and available spend controls.
-5. Permanent records belong in Aiven and file bytes in R2. Render's disk is disposable.
+5. Permanent records belong in TiDB Cloud and file bytes in R2. Render's disk is disposable.
 
-## 4. Aiven database setup
+## 4. Current database — TiDB Cloud
 
-For the current installation, retain mysql-34b5a0a4. Do not recreate it or repeat migration.
+The production database migration from Aiven MySQL to TiDB Cloud was completed and verified on 21 December 2026. The active database is `schoolglass_migration` on TiDB Cloud Serverless, port `4000`.
 
-For a new installation:
+Current Render runtime configuration:
 
-1. Create a MySQL Free service and wait for Running.
-2. Copy connection host, port, database and administrator credentials privately. The service name is not the connection hostname.
-3. Download the CA certificate to apps/api/data/aiven-ca.pem. Later add its contents to Render as a secret file.
-4. Use separate privileged migration credentials. After schema/import, create a restricted runtime user with a random password at least 20 characters.
-5. Runtime grants allow application data operations, only SELECT/INSERT on audit, SELECT on migration/legacy records, and SELECT/UPDATE on sg_cloud_budget. No runtime DDL. The project grant generator expects an exact host; remote Aiven host handling may require administrator-reviewed adjustment. Do not blindly substitute a wildcard or use avnadmin at runtime.
-6. Find Render's outbound IP ranges in its service information. Add required ranges to Aiven's allowlist, plus an operator IP temporarily during maintenance. Test before removing broad access. Initial setup used an open allowlist; confirm/tighten the live setting separately.
-7. Require TLS CA and hostname validation even with IP restrictions. Never set NODE_TLS_REJECT_UNAUTHORIZED=0.
+- `MYSQL_HOST`: the TiDB Cloud endpoint shown for the active cluster.
+- `MYSQL_PORT=4000`.
+- `MYSQL_DATABASE=schoolglass_migration`.
+- `MYSQL_USER`: the complete TiDB cluster-prefixed runtime username ending in `.sg_runtime` (not the former Aiven username).
+- `MYSQL_PASSWORD`: the current TiDB runtime password stored only in Render's environment settings.
+- `MYSQL_TLS=required`; TLS certificate and hostname verification remain enabled.
+- `MYSQL_CA_FILE` is not set in the current Render service. Node's trusted CA store validates the TiDB certificate; only configure a CA file if the provider supplies a custom CA and the connection has been tested with it.
+
+The runtime account has only `SELECT`, `INSERT`, `UPDATE` and `DELETE` on `schoolglass_migration`; it has no DDL, global privileges or `GRANT OPTION`. Keep migration/admin credentials out of Render. Do not use the former Aiven endpoint, account, certificate, IP allowlist or service controls. Never disable TLS verification.
 
 ## 5. R2 setup
 
@@ -74,10 +78,10 @@ For a new installation:
 This procedure is for an EMPTY replacement target only. Never run it against the existing live database or restore the old snapshot over current school data.
 
 1. Stop source API/workers, keeping local MySQL and uploads. With LOCAL credentials, a private BACKUP_PASSPHRASE and BACKUP_MAINTENANCE_CONFIRMED=yes, run npm run backup:create, then npm run backup:verify -- <backup-file>. The offline migration format is limited to 128 MB; larger datasets need a designed streaming process.
-2. Switch to separate target operator credentials with MYSQL_TLS=required and a local MYSQL_CA_FILE. Set CLOUD_MIGRATION_CONFIRMED=yes and the backup passphrase. From apps/api run node src/cloud-import.js <absolute-backup-file>. It initializes schema, refuses existing target data, compares migration versions, verifies imported rows, revokes old tokens and initializes the persistent budget.
+2. For the historical Aiven-to-TiDB cutover, the target connection used TiDB Cloud on port 4000 with `MYSQL_TLS=required`; no custom CA file was needed because Node's trust store validated the provider certificate. The import tool initialized schema, refused existing target data, compared migration versions, verified imported rows, revoked old tokens and initialized the persistent budget. This cutover is complete; do not rerun it against production.
 3. Configure target R2 with FILE_STORAGE=r2. Keep original local uploads available and run node src/migrate-cloud-files.js from apps/api. Conditional writes prevent overwrites; size/SHA-256 checks verify bytes. Identical existing objects are accepted on retry; conflicts stop the process. Local originals are not deleted.
 4. Verify all rows/files, create the restricted runtime account and apply reviewed grants. Keep privileged migration secrets out of Render.
-5. Build and run npm run deploy:check -- --database in an isolated runtime environment. For operator validation set RENDER=true and use the local certificate path. Render supplies its own RENDER value and secret-file path later.
+5. Build and run `npm run deploy:check -- --database` in an isolated runtime environment. For the current TiDB configuration, set `MYSQL_TLS=required`; `MYSQL_CA_FILE` is optional and should remain unset unless a custom CA is explicitly required. Render supplies its own `RENDER` value.
 6. Preserve local originals and the verified backup. After cutover the cloud contains current writes; old local copies do not synchronize automatically.
 
 Private local files used here: apps/api/data/local-backup.env, cloud-migration.env and render-runtime.env. Load the appropriate file privately; never print or commit its contents. The historical backup is apps/api/data/backups/2026-10-12T17-34-03.445Z-bbfd9be1-00fc-4779-bbe4-458651e91cba.sgbackup.
@@ -99,14 +103,14 @@ Private local files used here: apps/api/data/local-backup.env, cloud-migration.e
 | HOST                 | 0.0.0.0                                   |
 | TRUST_PROXY          | 1                                         |
 | DATA_MODE            | mysql                                     |
-| MYSQL_HOST           | <Aiven hostname>                          |
-| MYSQL_PORT           | <Aiven port>                              |
-| MYSQL_DATABASE       | <migrated database>                       |
-| MYSQL_USER           | <restricted runtime account>              |
+| MYSQL_HOST           | <TiDB Cloud cluster endpoint>             |
+| MYSQL_PORT           | 4000                                      |
+| MYSQL_DATABASE       | schoolglass_migration                    |
+| MYSQL_USER           | <full TiDB username ending .sg_runtime>   |
 | MYSQL_PASSWORD       | <runtime password>                        |
 | MYSQL_AUTO_MIGRATE   | no                                        |
 | MYSQL_TLS            | required                                  |
-| MYSQL_CA_FILE        | /etc/secrets/aiven-ca.pem                 |
+| MYSQL_CA_FILE        | omit; Node trust store validates TiDB TLS |
 | PUBLIC_APP_URL       | https://schoolglass.jatinsinghrautela.com |
 | FILE_STORAGE         | r2                                        |
 | R2_ENDPOINT          | <HTTPS account S3 endpoint>               |
@@ -121,7 +125,7 @@ Private local files used here: apps/api/data/local-backup.env, cloud-migration.e
 | SCHOOL_STORAGE_MB    | 250                                       |
 | STUDENT_STORAGE_MB   | 20                                        |
 
-8. Add Secret File aiven-ca.pem, containing the downloaded CA certificate. No client private key is needed for this configured connection.
+8. Do not add the former Aiven CA secret file. The current TiDB connection uses Node's trusted CA store with certificate/hostname validation. Set `MYSQL_CA_FILE` only if a custom CA is later required and validated.
 9. Let Render supply PORT and RENDER. Do not add bootstrap/recovery passwords, backup passphrases or migration/admin credentials. Email stays disabled until a supported delivery configuration is implemented/tested.
 10. Click Create Web Service after migration/preflight succeeds. Wait for build and Live. Inspect logs and /api/ready; test the website.
 11. The Linux optional dependency failure was fixed in commit fa28412. Retain the updated package-lock and root optional dependencies. Use Clear build cache & deploy if an old cached build still reports missing Rollup/esbuild Linux binaries.
@@ -168,7 +172,7 @@ Pausing does not stop stored-byte charges or other clients. Do not enable public
 
 ## 10. Will code changes deploy automatically?
 
-Saving local files does not update the website. Render builds GitHub commits from main. Data entered through the website is saved directly in Aiven/R2 without a Git release.
+Saving local files does not update the website. Render builds GitHub commits from main. Data entered through the website is saved directly in TiDB Cloud/R2 without a Git release.
 
 Our setup prescribed Auto-Deploy Off; inspect the actual dashboard setting. Manual update workflow:
 
@@ -191,10 +195,10 @@ Rollback a bad release using Render's available previous deploy only after datab
 | --------- | ------------------------------------------------------------------------------------- | -------------------------------------------------------------------- |
 | Render    | Settings → Suspend service                                                            | Resume, then check readiness/logs; do not delete it                  |
 | R2        | App pause settings in section 9                                                       | Resume/redeploy; storage is retained, not a running process          |
-| Aiven     | Prefer leaving Free database running; before power-off make a verified current backup | Console power-on, verify connection/certificate/grants and readiness |
+| TiDB Cloud | Keep the active cluster within its selected plan and monitor usage/billing | Verify endpoint, TLS, runtime grants and readiness after provider-side changes |
 | PC/Docker | Can shut down after cloud cutover                                                     | Required only for local development/maintenance                      |
 
-Never delete the Aiven service, R2 bucket/files, Docker volume or school records as a pause action. Read Aiven's power-off warning and actual backup availability first; do not assume data will survive a power-off/delete. Resume database first, then application/storage, then user checks. Update runtime secrets if connection details change.
+Do not delete the TiDB cluster/database, R2 bucket/files, Docker volume or school records as a pause action. Before any provider-side change, make and verify a current backup. Restore database connectivity first, then application/storage, then user checks. Update runtime secrets if connection details change.
 
 ## 12. Cloud backups and malware scanning
 
@@ -209,7 +213,7 @@ The owner authorized UPLOAD_SCAN_MODE=unscanned. No scanner is installed; files 
 | Symptom                     | Check                                                               |
 | --------------------------- | ------------------------------------------------------------------- |
 | Slow first request          | Allow service to wake; do not add keep-awake pings                  |
-| DB startup failure          | Aiven running, IP allowlist, host/port, grants and certificate path |
+| DB startup failure          | TiDB cluster active, endpoint/port, TLS, grants and credentials |
 | TLS failure                 | Correct CA/hostname; do not disable verification                    |
 | Rollup Linux binary missing | Updated lockfile/dependencies; clear cache and deploy latest        |
 | Login failure               | Re-login after migration; preserved password, account status, logs  |
@@ -226,7 +230,7 @@ Remaining acceptance checks:
 - Test login/logout, school/role isolation, imports and required password changes.
 - Test existing/new logos, gallery, documents and private downloads with small dummy files.
 - Disable default Render subdomain after these flows work.
-- Tighten Aiven allowlist after connectivity verification.
+- Historical Aiven allowlist guidance is retired; verify TiDB endpoint, TLS and grants instead.
 - Establish/test current cloud backups; complete privacy/recovery requirements before real-school reliance.
 
 ## Official references
@@ -237,8 +241,8 @@ Remaining acceptance checks:
 - [Render bandwidth](https://render.com/docs/outbound-bandwidth)
 - [Render Cloudflare DNS](https://render.com/docs/configure-cloudflare-dns)
 - [Render custom domains](https://render.com/docs/custom-domains)
-- [Aiven MySQL pricing](https://aiven.io/pricing/mysql)
-- [Aiven service pricing/free policy](https://aiven.io/docs/platform/concepts/service-pricing)
+- [TiDB Cloud pricing and plans](https://www.pingcap.com/tidb-cloud/)
+- Check the active TiDB Cloud console for current plan quotas and usage.
 - [R2 setup](https://developers.cloudflare.com/r2/get-started/)
 - [R2 pricing](https://developers.cloudflare.com/r2/pricing/)
 - [Cloudflare Bot Fight Mode](https://developers.cloudflare.com/bots/get-started/bot-fight-mode/)
